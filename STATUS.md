@@ -1,6 +1,6 @@
 # squarespace-to-astro – Project Status
 
-Last updated: 2026-10-31 03:44
+Last updated: 2026-12-30 02:34
 
 ## Project purpose
 
@@ -141,7 +141,7 @@ Latest local verification:
 
 - `.venv/bin/python -m pytest -q tests/test_crawl.py tests/test_laurenzo_route_coverage.py tests/test_astro_generator.py` -> 31 passed.
 - `.venv/bin/python -m pytest -q` -> 96 passed.
-- CI now runs Python 3.11-3.13, Node 20, and the generated Astro smoke workflow separately.
+- CI runs Python 3.11–3.13 and Node 20. The separate Astro workflow sets `S2A_SMOKE_BROWSER=1` to open the built fixture and each generated site in Chromium and verify the HTTP response and HTML.
 - Binary bundles are built with PyInstaller for macOS arm64 and Linux x86_64.
 - Homebrew formula is rendered by `scripts/render_homebrew_formula.py` and published to `krahd/homebrew-tap`.
 - Documentation-only changes on 2026-07-24 were checked by re-reading the committed Markdown, HTML, and CSS; the Python test suite was not rerun because application behaviour did not change.
@@ -190,4 +190,4 @@ Current risks:
 - Migration output prioritises editability while offering fidelity controls for layout-heavy pages.
 ---
 
-Last updated: 2026-10-31 03:44
+Last updated: 2026-12-30 02:34

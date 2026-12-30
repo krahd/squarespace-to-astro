@@ -1,4 +1,7 @@
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
+from threading import Thread
 import shutil
 import subprocess
 import time
@@ -39,6 +42,31 @@ def _build_generated_project(project_dir: Path) -> None:
     subprocess.check_call(_npm_install_command(project_dir), cwd=str(project_dir))
     subprocess.check_call(["npm", "run", "build"], cwd=str(project_dir))
     _assert_non_empty_dist(project_dir)
+    if os.environ.get("S2A_SMOKE_BROWSER") == "1":
+        _browse_site(project_dir / "dist")
+
+
+def _browse_site(dist: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    handler = partial(SimpleHTTPRequestHandler, directory=str(dist))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                try:
+                    page = browser.new_page()
+                    response = page.goto(f"http://127.0.0.1:{server.server_port}/", timeout=10000)
+                    assert response is not None and response.status == 200
+                    assert "text/html" in response.headers.get("content-type", "")
+                    assert page.locator("body").count() == 1
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 def _remove_tree(path: Path) -> None:
@@ -71,13 +99,13 @@ def test_build_generated_sites() -> None:
     workflow to exercise builds more broadly.
     """
     generated_root = Path("generated")
-    if not generated_root.exists():
+    if not generated_root.exists() or not any(generated_root.iterdir()):
         pytest.skip("No generated projects present")
 
-    for d in sorted(generated_root.iterdir()):
-        if not (d / "package.json").exists():
-            continue
-        _build_generated_project(d)
+    projects = sorted(generated_root.glob("*/package.json"))
+    assert projects, "Expected generated/*/package.json in non-empty generated/"
+    for package in projects:
+        _build_generated_project(package.parent)
 
 
 @pytest.mark.skipif(not _has_node(), reason="Node.js/npm not available")
@@ -91,7 +119,7 @@ def test_generate_from_fixture_and_build(tmp_path: Path) -> None:
     """
     fixture = Path(__file__).parent / "fixtures" / "laurenzo-site"
     if not fixture.exists():
-        pytest.skip("laurenzo-site fixture not present in this checkout")
+        pytest.fail("laurenzo-site fixture missing")
 
     snapshot_path = fixture / "site_snapshot.json"
     output_dir = tmp_path / "astro-site"
